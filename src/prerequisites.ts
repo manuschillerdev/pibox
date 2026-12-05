@@ -1,9 +1,8 @@
 import { execFile } from "node:child_process";
 import { constants } from "node:fs";
 import { access } from "node:fs/promises";
-import { createRequire } from "node:module";
-import { dirname, join } from "node:path";
 import { promisify } from "node:util";
+import { prepareSmolvmNative } from "./sandboxes/smolvm-native.js";
 
 const exec = promisify(execFile);
 export const MIN_SMOLVM_VERSION = "1.34.1";
@@ -32,15 +31,7 @@ const probes: PrerequisiteProbes = {
   cliVersion: async (cli) => (await exec(cli, ["--version"], {
     timeout: 5_000, maxBuffer: 16 * 1024,
   })).stdout.trim(),
-  loadNative: () => {
-    // Pinned SDK 1.32.4 has no public native-load probe. This loads its local
-    // engine and configures bundled assets without opening or starting a VM.
-    const require = createRequire(import.meta.url);
-    const native = require(join(dirname(require.resolve("smolmachines")), "native.js")) as {
-      getNapiMachine(): unknown;
-    };
-    native.getNapiMachine();
-  },
+  loadNative: prepareSmolvmNative,
   accessKvm: () => access("/dev/kvm", constants.R_OK | constants.W_OK),
 };
 
@@ -73,9 +64,9 @@ export async function checkPrerequisites(overrides: Partial<PrerequisiteProbes> 
   try {
     probe.loadNative();
     checks.push({ name: "Native SDK", ok: true, detail: "smolmachines local engine loads." });
-  } catch {
+  } catch (error) {
     checks.push({ name: "Native SDK", ok: false,
-      detail: `The smolmachines engine could not load for ${probe.platform}-${probe.arch}. Reinstall Pibox with npm optional dependencies enabled (do not use --omit=optional). For a local checkout, run npm install --include=optional in the Pibox directory, then restart Pi. Linux requires glibc. The CLI alone is not sufficient.` });
+      detail: `The smolmachines engine could not load for ${probe.platform}-${probe.arch}. Cause: ${error instanceof Error ? error.message : String(error)}. Check npm optional dependencies (do not use --omit=optional); for a local checkout, npm install --include=optional, then restart Pi. Linux requires glibc. The CLI alone is not sufficient.` });
   }
   if (probe.platform === "linux") {
     try {

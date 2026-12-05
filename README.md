@@ -16,7 +16,7 @@ Install the [smolVM CLI](https://github.com/smol-machines/smolvm/releases) for y
 
 ```sh
 smolvm --version # must be 1.34.1 or newer
-pi install git:github.com/manuschillerdev/pibox@v0.2.1
+pi install git:github.com/manuschillerdev/pibox@v0.2.2
 ```
 
 Restart Pi, then run `/pibox-doctor`. Pibox warns about missing prerequisites on startup/reload and checks again before worker creation, before cache preparation or credential discovery. The doctor does not create/start a VM or make model requests; passing it does not prove image access, VM boot, networking, or model authentication.

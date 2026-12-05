@@ -36,7 +36,7 @@ test('missing CLI, native engine and KVM failures are aggregated with remedies',
   });
   assert.equal(checks.filter(c => !c.ok).length, 3);
   const text = formatPrerequisites(checks);
-  for (const remedy of [/PIBOX_SMOLVM_CLI/, /pi install does not install the CLI/, /--include=optional/, /restart Pi/, /kvm group/, /nested virtualization/]) {
+  for (const remedy of [/PIBOX_SMOLVM_CLI/, /pi install does not install the CLI/, /--include=optional/, /restart Pi/, /kvm group/, /nested virtualization/, /Cause: dlopen failed/]) {
     assert.match(text, remedy);
   }
 });
