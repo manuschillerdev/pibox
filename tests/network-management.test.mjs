@@ -25,9 +25,9 @@ test('native TCP mapping is returned and remains manageable after listener disap
   network.discover=async()=>[];
   await network.unpublish('127.0.0.1:3000');assert.equal(ports.size,0);await network.close();
 });
-test('Microsandbox and loopback listeners are refused without publishing',async()=>{
-  const deferred=new WorkerNetwork({},'msb','/test');
-  await assert.rejects(deferred.permission(),/Microsandbox publication is deferred/);
+test('missing native publishing and loopback listeners are refused without publishing',async()=>{
+  const deferred=new WorkerNetwork({},'test','/test');
+  await assert.rejects(deferred.permission(),/does not provide native TCP publishing/);
   const {network,ports}=manager();
   await assert.rejects(network.publish({...listener,address:'127.0.0.1'},'web','tcp'),/0.0.0.0/);
   assert.equal(ports.size,0);await network.close();await deferred.close();

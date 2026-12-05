@@ -26,7 +26,6 @@ The guest must already run an SSH server and support VS Code Server. This standa
 4. Generate guest host keys with `ssh-keygen -A`, create `/run/sshd`, validate the server configuration with `/usr/sbin/sshd -t`, and start `/usr/sbin/sshd`. Guests do not necessarily run systemd. The server must listen on guest `0.0.0.0`, not just localhost.
 5. For **smolVM with virtio-net**, use `/pibox-net` in the controller, select the SSH listener (normally port 22), and publish it in **raw TCP** mode. Note the displayed host loopback port. Do not use HTTP mode for SSH.
 
-Microsandbox TCP publishing is not currently supported by Pibox. With that provider, you must supply an independently reachable SSH endpoint before using this extension.
 
 ## Configure your host
 

@@ -1,6 +1,6 @@
-# Microsandbox full-stack example
+# smolVM full-stack example
 
-This example runs a Docker Compose development stack entirely inside Microsandbox:
+This example runs a Docker Compose development stack entirely inside smolVM:
 
 - a TanStack Start frontend on <http://localhost:3000>;
 - a Quarkus REST backend on <http://localhost:8080/api/tasks>;
@@ -10,17 +10,12 @@ The example directory is bind-mounted at `/workspace`. Pibox caches pnpm per rep
 
 ## Start Pibox
 
-Authenticate Microsandbox to GHCR if the Pibox base image package is private:
-
-```sh
-gh auth refresh --hostname github.com --scopes read:packages
-gh auth token | msb registry login ghcr.io --username manuschillerdev --password-stdin
-```
+If the base image is private, configure GHCR credentials as described in [`../../README.md`](../../README.md).
 
 From the repository root:
 
 ```sh
-(cd examples/microsandbox/full-stack && pi -e ../../../src/index.ts --pibox)
+(cd examples/smolvm/full-stack && pi -e ../../../src/index.ts --pibox)
 ```
 
 Pibox forwards ports `3000`, `8080`, and `5432` to the host.

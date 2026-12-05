@@ -1,6 +1,6 @@
 {
   "name": "pibox",
-  "version": "0.1.1",
+  "version": "0.2.0",
   "private": true,
   "type": "module",
   "keywords": [
@@ -21,7 +21,6 @@
     ]
   },
   "dependencies": {
-    "microsandbox": "0.7.14",
     "portless": "0.17.0",
     "smol-toml": "1.9.1",
     "smolmachines": "1.32.4"

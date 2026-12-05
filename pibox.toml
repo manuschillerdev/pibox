@@ -1,4 +1,4 @@
-provider = "microsandbox"
+provider = "smolvm"
 
 [pibox]
 name = "pibox-demo"
@@ -7,6 +7,9 @@ workdir = "/workspace"
 
 [sandbox]
 image = "ghcr.io/manuschillerdev/pibox-base:bookworm"
-network = { trustHostCAs = true }
-ephemeral = true
-replace = true
+cpus = 2
+memory = 2048
+net = true
+net_backend = "virtio-net"
+storage = 20
+overlay = 10

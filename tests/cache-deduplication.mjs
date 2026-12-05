@@ -6,7 +6,6 @@ import { mkdtemp, mkdir, readFile, writeFile, rm, readdir, lstat } from 'node:fs
 import { createHash } from 'node:crypto';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { Image, Sandbox } from 'microsandbox';
 import { loadTypeScript } from './load-typescript.mjs';
 import { withDeadline } from './deadline.mjs';
 import { settleCreationForCleanup } from './provisioning.mjs';
@@ -35,11 +34,12 @@ const creations = new Map();
 const results = [];
 const evidence = {
   status: 'running', timestamp: new Date().toISOString(), platform: process.platform, architecture: process.arch,
-  image, scope: 'Microsandbox cache storage and offline reuse; not RAM/CPU deduplication', measurements: {},
+  image, scope: 'smolVM cache storage and offline reuse; not RAM/CPU deduplication', measurements: {},
 };
 const sha256 = data => createHash('sha256').update(data).digest('hex');
 const { resolveCaches: resolveActualCaches } = await loadTypeScript('../src/cache.ts');
-const { MicrosandboxProvider } = await loadTypeScript('../src/sandboxes/microsandbox.ts');
+const { SmolvmProvider } = await loadTypeScript('../src/sandboxes/smolvm.ts');
+const cli = process.env.PIBOX_SMOLVM_CLI || 'smolvm';
 const bounded = (operation, label, timeout = 120_000, options = {}) => withDeadline(operation, label, timeout, { signal: interrupt.signal, ...options });
 async function resolveCaches(config, directory) {
   const previous = process.env.TMPDIR;
@@ -92,8 +92,8 @@ const config = (directory, scope) => ({ directory, pibox: { env: {} }, caches: O
 async function boot(caches, offline = false) {
   const name = `pibox-dedup-${process.pid}-${Date.now()}`;
   attempted.add(name); // Track partial provisioning, not just successful creates.
-  const creating = Promise.resolve().then(() => new MicrosandboxProvider([]).create(name, {
-    image, cpus: 1, memory: 1024, detached: true, ...(offline ? { disableNetwork: true } : {}),
+  const creating = Promise.resolve().then(() => new SmolvmProvider([]).create(name, {
+    image, cpus: 1, memory: 1024, storage: 4, overlay: 4, net: !offline, net_backend: 'virtio-net',
   }, caches.mounts)).then(instance => { vms.set(name, instance); return instance; });
   creations.set(name, creating);
   await bounded(() => creating, `create ${name}`);
@@ -130,7 +130,7 @@ async function removeVm(name) {
     await settleCreationForCleanup(creations.get(name), () => removeVm(name));
   }
   try {
-    await withDeadline(() => vms.get(name)?.remove() ?? Sandbox.remove(name), `remove ${name}`, 20_000);
+    await withDeadline(() => vms.get(name)?.remove() ?? command(cli, ['machine', 'delete', '--name', name, '--force']), `remove ${name}`, 20_000);
   } catch (error) {
     if (!/not found|does not exist/i.test(error.message)) throw error;
   }
@@ -167,9 +167,8 @@ try {
   assert.equal(main.environment.npm_config_store_dir, '/var/cache/pibox/pnpm');
   let first = await boot(main);
   evidence.guestVersions = await shell(first, main, 'node --version; npm --version; mise --version');
-  evidence.microsandboxSdkVersion = JSON.parse(await readFile(new URL('../node_modules/microsandbox/package.json', import.meta.url), 'utf8')).version;
-  evidence.cachedImage = await bounded(() => Image.get(image), 'inspect pinned image');
-  assert.equal(evidence.cachedImage.manifestDigest, image.split('@')[1]);
+  evidence.smolmachinesSdkVersion = JSON.parse(await readFile(new URL('../node_modules/smolmachines/package.json', import.meta.url), 'utf8')).version;
+  evidence.runtimeVersion = (await command(cli, ['--version'])).trim();
   const probe = 'curl -I --connect-timeout 3 --max-time 5 --fail https://registry.npmjs.org/is-number';
   evidence.onlineProbe = await shellResult(first, main, probe);
   assert.equal(evidence.onlineProbe.exitCode, 0, 'Online network control must succeed before testing isolation');
@@ -241,7 +240,7 @@ try {
     }
   } else evidence.retainedCacheDirectory = root;
   evidence.sourceSha256 = {};
-  for (const path of ['src/cache.ts', 'src/cache-presets.ts', 'src/sandboxes/microsandbox.ts', 'tests/cache-deduplication.mjs', 'tests/load-typescript.mjs', 'tests/deadline.mjs', 'tests/provisioning.mjs']) {
+  for (const path of ['src/cache.ts', 'src/cache-presets.ts', 'src/sandboxes/smolvm.ts', 'tests/cache-deduplication.mjs', 'tests/load-typescript.mjs', 'tests/deadline.mjs', 'tests/provisioning.mjs']) {
     try { evidence.sourceSha256[path] = sha256(await readFile(new URL('../' + path, import.meta.url))); }
     catch (error) {
       evidence.status = 'failed'; evidence.finalizationErrors.push(`Hashing ${path}: ${error.message}`);
