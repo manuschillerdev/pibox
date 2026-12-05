@@ -17,13 +17,11 @@ export class WorkerVscode {
   constructor(
     private readonly sandbox: SandboxInstance,
     private readonly network: WorkerNetwork,
-    private readonly provider: string,
     private readonly workdir: string,
     private readonly host: VscodeHostOperations = new VscodeHost(randomBytes(16).toString("hex")),
   ) {}
   async preflight(): Promise<void> {
     this.assertOpen();
-    if (this.provider !== "smolvm") throw new Error("/pibox-vscode currently supports smolVM only; Microsandbox TCP publishing is not available");
     if (!this.workdir.startsWith("/") || hasControls(this.workdir)) throw new Error("Invalid guest workspace path");
     await this.network.permission();
     await this.host.preflight();

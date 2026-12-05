@@ -4,7 +4,7 @@ import { parse } from "smol-toml";
 
 export const DEFAULT_CONFIG_NAME = "pibox.toml";
 
-export const DEFAULT_CONFIG = `provider = "microsandbox"
+export const DEFAULT_CONFIG = `provider = "smolvm"
 
 [pibox]
 name = "pibox-demo"
@@ -13,12 +13,15 @@ workdir = "/workspace"
 
 [sandbox]
 image = "ghcr.io/manuschillerdev/pibox-base:bookworm"
-network = { trustHostCAs = true }
-ephemeral = true
-replace = true
+cpus = 2
+memory = 2048
+net = true
+net_backend = "virtio-net"
+storage = 20
+overlay = 10
 `;
 
-export type SandboxProviderName = "microsandbox" | "smolvm";
+export type SandboxProviderName = "smolvm";
 export type CacheScope = "repository" | "user";
 
 export interface CacheConfig {
@@ -200,11 +203,11 @@ function optionalStringValue(value: unknown, label: string): string | undefined 
 }
 
 function requireProvider(value: unknown): SandboxProviderName {
-  if (value === "microsandbox" || value === "smolvm") {
+  if (value === "smolvm") {
     return value;
   }
   throw new Error(
-    '`provider` is required and must be "microsandbox" or "smolvm"',
+    '`provider` is required and must be "smolvm"',
   );
 }
 

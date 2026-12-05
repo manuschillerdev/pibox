@@ -6,14 +6,13 @@
 src/
   config.ts                 generic Pibox TOML loader
   sandbox.ts                minimal sandbox and process contracts
-  sandbox-provider.ts       two-provider lazy loader
+  sandbox-provider.ts       smolVM lazy loader
   worker-manager.ts         naming, bootstrap, Pi launch, RPC, cleanup
   pi-rpc.ts                 provider-independent Pi JSONL RPC
   model-catalog.ts          sanitized host model metadata for the guest
   model-credentials.ts      model credential formats and placeholders
   auth-relay.ts             host credential discovery and refresh
   sandboxes/
-    microsandbox.ts         Microsandbox builder and ExecHandle wrappers
     smolvm.ts               smolVM CLI lifecycle and duplex execution
 ```
 
@@ -27,7 +26,7 @@ The generic loader validates only the provider selection, Pibox-owned fields, an
 interface PiboxConfig {
   path: string;
   directory: string;
-  provider: "microsandbox" | "smolvm";
+  provider: "smolvm";
   pibox: {
     name: string;
     nameSuffix?: string;
@@ -39,8 +38,7 @@ interface PiboxConfig {
 
 The sandbox table is opaque outside its adapter. There is no shared image, mount, port, resource, patch, or networking schema.
 
-- Microsandbox maps table keys to same-named builder methods. Nested arrays represent repeated positional calls; callback-style methods accept nested tables. Methods such as `volume()` that combine positional arguments with a callback use an argument array whose final value is the nested table.
-- smolVM serializes the table unchanged as a provider-native Smolfile and supplies the derived Pibox name separately.
+smolVM serializes the table unchanged as a native Smolfile and supplies the derived Pibox name separately.
 
 ## Sandbox contract
 
@@ -54,15 +52,6 @@ The common lifecycle surface consists of:
 `execute()` buffers stdout and stderr for ordinary bootstrap commands. Pi RPC uses the same process contract directly for writable stdin and streaming output. Provider-wide discovery, attach, inspect, force-kill, snapshots, templates, and cloning are not part of the contract.
 
 ## Process adapters
-
-### Microsandbox
-
-`ExecHandle` is normalized as follows:
-
-- `ExecSink.write()` → `write()`;
-- `stdout` and `stderr` events → output events;
-- `exited` → exit event;
-- stdin EOF, signal 15, and kill → `close()` fallback sequence.
 
 ### smolVM
 
@@ -79,10 +68,6 @@ No pseudo-terminal is allocated. Host child-process stdout, stderr, and exit are
 The host model registry remains the credential source. `model-credentials.ts` defines provider credential formatting, including the JWT-shaped OpenAI Codex placeholder. The guest auth file contains environment references or synthetic placeholders, never a copied host auth file.
 
 The worker receives a sanitized catalog of models from relayed host providers so older guest images can select models present on the host. Host authorization, cookie and arbitrary custom headers are not copied; known non-authentication protocol headers are explicitly allowlisted. Interactive host model changes are serialized with prompt dispatch and credential refresh. Assistant text and failures are extracted from the current run's events rather than stale session history.
-
-### Microsandbox
-
-The adapter installs real host values before boot and sets guest environment variables to their placeholders. Rotation supplies values directly through Microsandbox secret modification and must be applied live with no restart conflict. Real values are not passed through host environment variables.
 
 ### smolVM
 
@@ -105,7 +90,7 @@ Worker orchestration performs provider-independent steps through `execute()`:
 5. start Pi in RPC mode in the configured workdir;
 6. call `get_state`, select a relayed model if required, and return the worker.
 
-Provider configurations must supply a Debian slim userspace and working network access when fallback provisioning is required. Microsandbox and smolVM consume the published multi-architecture OCI image directly.
+Provider configurations must supply a Debian slim userspace and working network access when fallback provisioning is required. smolVM consumes the published multi-architecture OCI image directly.
 
 ## Verification
 

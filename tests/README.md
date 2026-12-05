@@ -22,9 +22,9 @@ The JSONL fixture exercises the real `PiRpcClient`, `Worker`, interactive bridge
 npm run test:cache
 ```
 
-Requires a working Microsandbox runtime and network access for cold npm, pnpm and Node downloads. The default image is pinned to an **amd64 manifest digest**, not the mutable `bookworm` tag. For another architecture, set `PIBOX_TEST_IMAGE` to a compatible immutable `repository@sha256:...` reference. Reports record the image digest, platform, SDK and guest Node/npm/mise versions.
+Requires smolVM CLI 1.34.1 or newer and network access for cold npm, pnpm and Node downloads. The default image is pinned to an **amd64 manifest digest**, not the mutable `bookworm` tag. For another architecture, set `PIBOX_TEST_IMAGE` to a compatible immutable `repository@sha256:...` reference. Reports record the image digest, platform, SDK and guest Node/npm/mise versions.
 
-The harness runs the actual cache resolver and Microsandbox adapter with temporary Git repositories, a linked worktree, isolated cache directories and disposable VMs. Git configuration, hooks, signing and repository-routing environment variables are isolated from the host. No model or credentials are used.
+The harness runs the actual cache resolver and smolVM adapter with temporary Git repositories, a linked worktree, isolated cache directories and disposable VMs. Git configuration, hooks, signing and repository-routing environment variables are isolated from the host. No model or credentials are used.
 
 | Scenario | Evidence required |
 | --- | --- |
@@ -44,11 +44,10 @@ Each run writes a unique JSON report outside the repository, including failed/in
 
 Reports include source hashes, shared mount paths, executable identity, content hashes, metadata fingerprints and file allocation counts. Allocation sums use `st_blocks * 512` once per unique file inode, excluding directories. These are not physical-device savings measurements: filesystem compression, reflinks and snapshots are not accounted for.
 
-These tests establish package-download and installed-tool reuse, **not** shared project `node_modules`, arbitrary build outputs, simultaneous first-time mise installations, reduced RAM/CPU consumption or universal resource efficiency. The base image also contains Node 24.4.1; tests explicitly verify that the consumer executes the separate mise-managed binary. smolVM and the interactive Pi UI are not exercised by this integration suite.
+These tests establish package-download and installed-tool reuse, **not** shared project `node_modules`, arbitrary build outputs, simultaneous first-time mise installations, reduced RAM/CPU consumption or universal resource efficiency. The base image also contains Node 24.4.1; tests explicitly verify that the consumer executes the separate mise-managed binary. The interactive Pi UI is not exercised by this integration suite. The harness has been ported from the removed backend; previous evidence does not establish a passing smolVM run. Re-run it on a supported runtime before relying on its results.
 
 ## Regressions caught
 
-- Forcing `statVirtualization("relaxed")` on cache mounts caused mise's Node extraction to fail with `ELOOP` while restoring `bin/npm` symlink timestamps. CLI-only tests missed this; adapter-level tests exercise it. Keep the default stat policy with mirrored host permissions.
 - pnpm 10 ignores `PNPM_CONFIG_STORE_DIR`, silently creating a worktree-local store. The preset uses `npm_config_store_dir`, and the integration suite checks the actual resolved store and offline reuse rather than only the variable's spelling.
 
 ## smolVM lifecycle

@@ -1,6 +1,6 @@
 # Pibox images
 
-Pibox publishes `ghcr.io/manuschillerdev/pibox-base:bookworm`, a multi-architecture Debian Bookworm OCI image used directly by Microsandbox and smolVM.
+Pibox publishes `ghcr.io/manuschillerdev/pibox-base:bookworm`, a multi-architecture Debian Bookworm OCI image used directly by smolVM.
 
 The OCI image includes:
 

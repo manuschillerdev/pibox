@@ -8,7 +8,7 @@ const { Worker } = await loadTypeScript('../src/worker.ts');
 const { PendingTcpPublicationError } = await loadTypeScript('../src/sandbox.ts');
 const wire = Buffer.concat([Buffer.from('0000000b','hex'), Buffer.from('ssh-ed25519'), Buffer.from('00000020','hex'), Buffer.alloc(32, 1)]);
 const key = `ssh-ed25519 ${wire.toString('base64')}`;
-function fixture(provider='smolvm') {
+function fixture() {
   const calls=[];
   const host = {id:'a'.repeat(32),alias:'pibox-test',
     async preflight(){calls.push('preflight');},async prepare(){calls.push('key');return key;},
@@ -25,7 +25,7 @@ function fixture(provider='smolvm') {
   };
   const network=new WorkerNetwork(sandbox,'test','/workspace');
   network.discover=async()=>[{host:'127.0.0.1',address:'0.0.0.0',port:3456,process:'sshd'}];
-  const vscode=new WorkerVscode(sandbox,network,provider,'/work dir/#project',host);
+  const vscode=new WorkerVscode(sandbox,network,'/work dir/#project',host);
   return {vscode,network,host,sandbox,calls};
 }
 test('open prepares, pins, probes, launches actual folder and reuses native publication',async()=>{
@@ -39,8 +39,7 @@ test('open prepares, pins, probes, launches actual folder and reuses native publ
   assert.ok(f.calls.indexOf('unpublish')<f.calls.indexOf('remove'));
   await assert.rejects(f.vscode.open(),/closed/);
 });
-test('unsupported provider and unavailable code fail before all mutation',async()=>{
-  const unsupported=fixture('microsandbox');await assert.rejects(unsupported.vscode.open(),/smolVM only/);assert.deepEqual(unsupported.calls,[]);
+test('unavailable code fails before all mutation',async()=>{
   const missing=fixture();missing.host.preflight=async()=>{throw new Error('code missing');};
   await assert.rejects(missing.vscode.open(),/code missing/);assert.deepEqual(missing.calls,[]);
 });

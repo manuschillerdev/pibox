@@ -36,7 +36,7 @@ export class WorkerNetwork {
   permission(): Promise<void> {
     this.assertOpen();
     if (!this.sandbox.publishTcp || !this.sandbox.unpublishTcp) {
-      return Promise.reject(new Error("Publishing currently supports smolVM native TCP only; Microsandbox publication is deferred"));
+      return Promise.reject(new Error("Sandbox does not provide native TCP publishing"));
     }
     return Promise.resolve();
   }

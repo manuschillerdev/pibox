@@ -32,7 +32,7 @@ try {
  await guest(['/bin/sh','-c',"printf 'untouched-user-keys\\n' > /root/.ssh/authorized_keys"]);
  const policy=await guest(['cat','/usr/sbin/policy-rc.d']);
  network=new WorkerNetwork(sandbox,name,'/live-vscode');
- vscode=new WorkerVscode(sandbox,network,'smolvm','/workspace/ssh test',{
+ vscode=new WorkerVscode(sandbox,network,'/workspace/ssh test',{
   id,alias:host.alias,
   preflight:async()=>{await runHost('ssh',['-V']);},
   prepare:async()=>{

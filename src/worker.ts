@@ -60,7 +60,7 @@ export class Worker {
   get vscode(): WorkerVscode {
     this.assertOpen();
     return this.workerVscode ??= new WorkerVscode(
-      this.sandbox, this.network, this.started.config.provider, this.started.config.pibox.workdir,
+      this.sandbox, this.network, this.started.config.pibox.workdir,
     );
   }
 
