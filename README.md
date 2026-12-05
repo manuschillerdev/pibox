@@ -4,12 +4,31 @@ Pibox is a Pi extension that creates complete Pi RPC workers in smolVM sandboxes
 
 ## Requirements
 
-- Node.js 24 or newer
-- smolmachines 1.32.4 (installed with this package) plus `smolvm` CLI 1.34.1 or newer; live TCP publishing requires `net_backend = "virtio-net"`
+- Node.js 24 or newer and Pi
+- glibc Linux x64/arm64 with readable/writable `/dev/kvm`, or Apple Silicon macOS with Hypervisor.framework
+- **smolVM CLI 1.34.1 or newer**, installed separately and available on `PATH` (or selected with `PIBOX_SMOLVM_CLI=/absolute/path/to/smolvm`)
 - at least one model credential in the host Pi profile
+- network access to pull the base OCI image and reach your model provider
+
+## Install in Pi
+
+Install the [smolVM CLI](https://github.com/smol-machines/smolvm/releases) for your host first. Linux needs KVM enabled and accessible to your user (often via the `kvm` group; log in again after changing groups). Containers need `/dev/kvm` passed through, and virtualized hosts need nested virtualization. On macOS, use the signed upstream release.
 
 ```sh
-npm install
+smolvm --version # must be 1.34.1 or newer
+pi install git:github.com/manuschillerdev/pibox@v0.2.1
+```
+
+Restart Pi, then run `/pibox-doctor`. Pibox warns about missing prerequisites on startup/reload and checks again before worker creation, before cache preparation or credential discovery. The doctor does not create/start a VM or make model requests; passing it does not prove image access, VM boot, networking, or model authentication.
+
+**What installation includes:** `pi install` installs Pibox's npm dependencies, including `smolmachines@1.32.4` and its platform-specific native engine. It does **not** install the smolVM CLI, enable virtualization, change KVM permissions, or configure model credentials. Both the CLI and the native SDK engine are required. The pinned SDK supports the hosts listed above; Windows and Intel macOS are not supported by Pibox's current local engine.
+
+Do not omit npm optional dependencies: the SDK's required platform binary is packaged as optional so npm can select the right OS/architecture. If the doctor reports a missing native engine, reinstall with optional dependencies enabled; for a local checkout, run `npm install --include=optional` in the Pibox directory, then restart Pi. Check npm configuration and `NPM_CONFIG_OMIT` if installation keeps skipping it.
+
+For development from a checkout:
+
+```sh
+npm install --include=optional
 npm run typecheck
 npm run lint
 ```

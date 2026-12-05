@@ -3,6 +3,7 @@ import type {
   ExtensionCommandContext,
 } from "@earendil-works/pi-coding-agent";
 import { syncBridgeStatus } from "./interactive-bridge.js";
+import { checkPrerequisites, formatPrerequisites } from "./prerequisites.js";
 import { showNetworkOverlay } from "./network-ui.js";
 import { runWithStartupUi } from "./startup-ui.js";
 import type { WorkerCreateOptions } from "./worker-manager.js";
@@ -12,6 +13,15 @@ export function registerCommands(
   pi: ExtensionAPI,
   registry: WorkerRegistry,
 ): void {
+  pi.registerCommand("pibox-doctor", {
+    description: "Check Pibox host prerequisites without starting a VM",
+    handler: command(async (args, ctx) => {
+      if (args.trim()) throw new Error("Usage: /pibox-doctor");
+      const checks = await checkPrerequisites();
+      ctx.ui.notify(formatPrerequisites(checks), checks.every((check) => check.ok) ? "info" : "error");
+    }),
+  });
+
   pi.registerCommand("pibox", {
     description: "Create or enter the Pibox worker for the current worktree",
     handler: command(async (args, ctx) => {
