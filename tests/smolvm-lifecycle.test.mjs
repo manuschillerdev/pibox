@@ -268,7 +268,7 @@ test('actual worker bootstrap failure rolls back new machines but preserves reus
   try { await fixture(async ({ read, set, dir }) => {
     const configPath = join(dir, 'pibox.toml');
     await writeFile(configPath, 'provider = "smolvm"\n[pibox]\nname = "bootstrap"\nworkdir = "/workspace"\n[sandbox]\n');
-    const manager = new WorkerManager();
+    const manager = new WorkerManager(async () => {}); // CLI/SDK are fixtures, not a real host.
     manager.bootstrap = async () => { throw new Error('bootstrap failed'); };
     const start = () => manager.createWorker(dir, { config: configPath }, { getAvailable: () => [] });
     await assert.rejects(start(), /bootstrap failed/);
@@ -335,7 +335,7 @@ test('uncertain RPC closure retains VM and lock; confirmed closure allows runnin
             if (closeFails) throw new Error('RPC close uncertain');
           },
         });
-        const manager = new WorkerManager();
+        const manager = new WorkerManager(async () => {}); // CLI/SDK are fixtures, not a real host.
         manager.bootstrap = async () => {};
         await assert.rejects(manager.createWorker(dir, { config: configPath }, { getAvailable: () => [] }), error => {
           assert.match(error.message, /RPC initialization failed/);

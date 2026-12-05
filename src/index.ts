@@ -6,6 +6,7 @@ import {
   syncBridgeStatus,
 } from "./interactive-bridge.js";
 import { runWithStartupUi } from "./startup-ui.js";
+import { checkPrerequisites, formatPrerequisites } from "./prerequisites.js";
 import { registerTools } from "./tools.js";
 import { WorkerRegistry } from "./worker-registry.js";
 
@@ -22,7 +23,14 @@ export default function piboxExtension(pi: ExtensionAPI): void {
   });
 
   pi.on("session_start", async (event, ctx) => {
-    if (event.reason !== "startup" || pi.getFlag("pibox") !== true) return;
+    if (event.reason !== "startup" && event.reason !== "reload") return;
+    if (event.reason !== "startup" || pi.getFlag("pibox") !== true) {
+      const checks = await checkPrerequisites();
+      if (checks.some((check) => !check.ok)) {
+        ctx.ui.notify(`${formatPrerequisites(checks)}\nRun /pibox-doctor after fixing these prerequisites.`, "warning");
+      }
+      return;
+    }
 
     setBridgeStartingStatus(ctx);
     try {

@@ -25,6 +25,7 @@ import {
   type SandboxInstance,
 } from "./sandbox.js";
 import { createSandboxProvider } from "./sandbox-provider.js";
+import { assertPrerequisites } from "./prerequisites.js";
 import type {
   StartupOptions,
   StartupPhase,
@@ -61,6 +62,8 @@ export interface StartedWorker {
 }
 
 export class WorkerManager {
+  constructor(private readonly checkHost: () => Promise<void> = assertPrerequisites) {}
+
   private readonly guestExtensionHostPath = fileURLToPath(
     new URL("../guest/worker-extension.ts", import.meta.url),
   );
@@ -88,6 +91,7 @@ export class WorkerManager {
     const configPath = await resolveConfigPath(cwd, options);
     reportStartup(startup, "reading-configuration", "detail", `Loading ${configPath}`);
     const config = await loadConfig(configPath);
+    await this.checkHost();
     const { name, worktreeRoot } = await deriveSandboxName(
       config,
       options.worktree ? resolve(cwd, options.worktree) : undefined,
