@@ -50,6 +50,16 @@ These tests establish package-download and installed-tool reuse, **not** shared 
 
 - pnpm 10 ignores `PNPM_CONFIG_STORE_DIR`, silently creating a worktree-local store. The preset uses `npm_config_store_dir`, and the integration suite checks the actual resolved store and offline reuse rather than only the variable's spelling.
 
+## Real Pi runtime / native SDK
+
+```sh
+node tests/smolvm-pi-live.mjs
+```
+
+This opt-in check launches the actual `pi` executable (`PIBOX_TEST_PI` overrides it), loads the production Pibox extension, checks prerequisites, creates a uniquely named credential-free VM, executes commands, publishes/unpublishes a native TCP mapping, verifies the boot ID did not change, and removes the VM. It does not authenticate a model or test application HTTP traffic. A timeout may require manual cleanup of the printed VM name.
+
+Use the executable users actually run: the standalone Pi binary uses Bun, whose bare-package native resolution differs from Node. The Node test-time TypeScript loader cannot validate this boundary. The pinned SDK wrapper is seeded with the explicitly resolved native binding only on Bun; upstream still configures assets and hardening. Native-load errors retain their underlying cause instead of assuming a missing package.
+
 ## smolVM lifecycle
 
 `tests/smolvm-lifecycle.test.mjs` runs the actual adapter, registry, and failed worker bootstrap against an isolated persistent CLI fixture and SDK inspection mocks. It covers reopening after stop, running adoption without restart, exclusive controller ownership, configuration/security mismatch, legacy and in-progress refusal, non-destructive create conflicts, startup rollback, explicit removal, and keep-running scope. Registry tests cover shutdown during pending creation and retrying a failed stop.
