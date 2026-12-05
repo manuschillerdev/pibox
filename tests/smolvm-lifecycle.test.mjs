@@ -123,13 +123,30 @@ test('stopped workers remain removable and explicit removal permits fresh creati
     await controller.upsertAndRoute('/worktree', {}, {});
     await controller.stop('same-worktree');
     assert.equal(controller.active().length, 0);
-    await assert.rejects(controller.upsertAndRoute('/worktree', {}, {}), /Use \/pibox-rm/);
     await controller.remove('same-worktree');
     assert.deepEqual((await read()).machines, {});
     await controller.upsertAndRoute('/worktree', {}, {});
     await controller.remove('same-worktree');
     await controller.shutdownAll();
     assert.deepEqual((await read()).machines, {});
+  });
+});
+
+test('leave then restart in the same controller reuses the retained smolVM', async () => {
+  await fixture(async ({ read }) => {
+    const controller = registry();
+    const first = await controller.upsertAndRoute('/worktree', {}, {});
+    await controller.stop(controller.leave());
+    assert.equal((await read()).machines['same-worktree'], 'stopped');
+    const second = await controller.upsertAndRoute('/worktree', {}, {});
+    assert.notEqual(second, first);
+    assert.equal(controller.routed(), second);
+    const state = await read();
+    assert.equal(state.machines['same-worktree'], 'running');
+    assert.equal(state.boots['same-worktree'], 2);
+    assert.equal(state.calls.filter(c => c.action === 'create').length, 1);
+    assert.ok(!state.calls.some(c => c.action === 'delete'));
+    await controller.shutdownAll();
   });
 });
 

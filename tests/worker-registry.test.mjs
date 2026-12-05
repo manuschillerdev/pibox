@@ -105,6 +105,55 @@ test('shutdown blocks a create still resolving its configured name', async () =>
   assert.equal(creates, 0);
 });
 
+for (const restart of ['create', 'upsertAndRoute']) {
+  test(`${restart} restarts a worker after leave without removing sandbox data`, async () => {
+    let creates = 0;
+    const registry = new WorkerRegistry({
+      configuredName: async () => ({ name: 'restart' }),
+      createWorker: async () => {
+        creates++;
+        return {
+          ...startedWorker('restart'),
+          sandbox: { stop: async () => {}, remove: async () => assert.fail('must retain sandbox') },
+          rpc: { getState: async () => ({ isStreaming: false }), close: async () => {} },
+          authRelay: { providerState: new Map(), cleanup() {} },
+        };
+      },
+    });
+    const first = await registry.upsertAndRoute('/worktree', {}, {});
+    await registry.stop(registry.leave());
+    const second = await registry[restart]('/worktree', {}, {});
+    assert.notEqual(second, first);
+    assert.equal(creates, 2);
+    await registry.shutdownAll();
+  });
+}
+
+test('restart retries failed cleanup before reopening the retained sandbox', async () => {
+  let creates = 0, stops = 0;
+  const registry = new WorkerRegistry({
+    configuredName: async () => ({ name: 'retry' }),
+    createWorker: async () => {
+      creates++;
+      return {
+        ...startedWorker('retry'),
+        sandbox: { stop: async () => { if (++stops < 3) throw new Error('temporary stop failure'); } },
+        rpc: { getState: async () => ({ isStreaming: false }), close: async () => {} },
+        authRelay: { providerState: new Map(), cleanup() {} },
+      };
+    },
+  });
+  const first = await registry.upsertAndRoute('/worktree', {}, {});
+  await assert.rejects(registry.stop(registry.leave()), /temporary stop failure/);
+  await assert.rejects(registry.upsertAndRoute('/worktree', {}, {}), /temporary stop failure/);
+  assert.equal(creates, 1);
+  const second = await registry.upsertAndRoute('/worktree', {}, {});
+  assert.notEqual(second, first);
+  assert.equal(creates, 2);
+  assert.equal(stops, 3);
+  await registry.shutdownAll();
+});
+
 test('failed stop is retried by shutdown and does not leave a routable closed worker', async () => {
   let stops = 0;
   const registry = new WorkerRegistry({

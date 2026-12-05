@@ -27,7 +27,7 @@ export class WorkerRegistry {
   ): Promise<Worker> {
     this.assertOpen();
     const derived = await this.manager.configuredName(cwd, options);
-    this.assertCreatable(derived.name);
+    await this.prepareCreation(derived.name);
     if (this.workers.has(derived.name) || this.creating.has(derived.name)) {
       throw new Error(`Worker ${derived.name} already exists in this coordinator`);
     }
@@ -42,7 +42,7 @@ export class WorkerRegistry {
   ): Promise<Worker> {
     this.assertOpen();
     const derived = await this.manager.configuredName(cwd, options);
-    this.assertCreatable(derived.name);
+    await this.prepareCreation(derived.name);
     const active = this.workers.get(derived.name);
     if (active) return this.route(active.id);
 
@@ -193,11 +193,17 @@ export class WorkerRegistry {
     if (this.closing) throw new Error("Pibox controller is shutting down");
   }
 
-  private assertCreatable(name: string): void {
+  private async prepareCreation(name: string): Promise<void> {
+    await this.lifecycle(name, async () => {
+      this.assertOpen();
+      const stopped = this.stoppedWorkers.get(name);
+      if (!stopped) return;
+      // Retry unfinished cleanup before reopening the retained sandbox.
+      // Never remove it here: its workspace data belongs to the user.
+      await stopped.shutdown();
+      this.stoppedWorkers.delete(name);
+    });
     this.assertOpen();
-    if (this.stoppedWorkers.has(name)) {
-      throw new Error(`Worker ${name} is stopped; its sandbox data is retained. Use /pibox-rm ${name} to remove it before creating a fresh worker.`);
-    }
   }
 
   private clearRoute(workerId: string): void {
