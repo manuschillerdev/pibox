@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { mkdtemp, rm, writeFile } from 'node:fs/promises';
+import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import test from 'node:test';
@@ -7,7 +7,7 @@ import { loadTypeScript } from './load-typescript.mjs';
 
 const { checkPrerequisites, formatPrerequisites } = await loadTypeScript('../src/prerequisites.ts');
 const healthy = {
-  platform: 'linux', arch: 'x64', nodeVersion: '24.4.1', cli: '/custom/smolvm',
+  platform: 'linux', arch: 'x64', cli: '/custom/smolvm',
   cliVersion: async cli => { assert.equal(cli, '/custom/smolvm'); return 'smolvm 1.34.1'; },
   loadNative() {}, accessKvm: async () => {},
 };
@@ -36,7 +36,7 @@ test('missing CLI, native engine and KVM failures are aggregated with remedies',
   });
   assert.equal(checks.filter(c => !c.ok).length, 3);
   const text = formatPrerequisites(checks);
-  for (const remedy of [/PIBOX_SMOLVM_CLI/, /pi install does not install the CLI/, /--include=optional/, /restart Pi/, /kvm group/, /nested virtualization/, /Cause: dlopen failed/]) {
+  for (const remedy of [/PIBOX_SMOLVM_CLI/, /pi install does not install the CLI/, /pi install with the same package source/, /restart Pi/, /kvm group/, /nested virtualization/, /Cause: dlopen failed/, /Pibox installation problem, not another host prerequisite/]) {
     assert.match(text, remedy);
   }
 });
@@ -60,9 +60,25 @@ test('Apple Silicon does not probe KVM or claim entitlements were verified', asy
   assert.match(formatPrerequisites(checks), /entitlements have not been tested/);
 });
 
-test('Node below the package engine requirement fails', async () => {
-  const checks = await checkPrerequisites({ ...healthy, nodeVersion: '22.20.0' });
-  assert.equal(checks.find(c => c.name === 'Node.js').ok, false);
+test('host checks do not require a separate Node, Bun, npm, or Docker installation', async () => {
+  const checks = await checkPrerequisites(healthy);
+  assert.deepEqual(checks.map(c => c.name), ['Host', 'smolVM CLI', 'Pibox installation', 'Virtualization']);
+});
+
+test('native dependency failures are Pibox installation errors, not manual runtime requirements', async () => {
+  const checks = await checkPrerequisites({ ...healthy, loadNative() { throw new Error('module missing'); } });
+  const failure = checks.find(c => c.name === 'Pibox installation');
+  assert.equal(failure.ok, false);
+  assert.match(failure.detail, /No separate Node.js, Bun, or npm installation is required/);
+  assert.doesNotMatch(failure.detail, /\b(?:npm|bun) install(?:\s|$)|download.*SDK/);
+});
+
+test('package manages its SDK dependency without runtime gates or CLI installation hooks', async () => {
+  const manifest = JSON.parse(await readFile(new URL('../package.json', import.meta.url), 'utf8'));
+  assert.ok(manifest.dependencies.smolmachines);
+  assert.equal(manifest.dependencies.smolvm, undefined);
+  assert.equal(manifest.engines?.node, undefined);
+  for (const hook of ['preinstall', 'install', 'postinstall']) assert.equal(manifest.scripts[hook], undefined);
 });
 
 test('worker creation fails at preflight before model registry or provisioning', async () => {

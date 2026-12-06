@@ -1,14 +1,11 @@
 {
   "name": "pibox",
-  "version": "0.2.2",
+  "version": "0.2.3",
   "private": true,
   "type": "module",
   "keywords": [
     "pi-package"
   ],
-  "engines": {
-    "node": ">=24"
-  },
   "scripts": {
     "typecheck": "tsc --noEmit",
     "lint": "eslint src guest",
