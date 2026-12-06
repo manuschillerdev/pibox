@@ -15,6 +15,7 @@ const source = path => JSON.stringify(fileURLToPath(new URL(path, import.meta.ur
 const extension = join(root, 'probe.ts');
 await writeFile(extension, `
 import assert from 'node:assert/strict';
+import {spawnSync} from 'node:child_process';
 import {assertPrerequisites} from ${source('../src/prerequisites.ts')};
 import {createSandboxProvider} from ${source('../src/sandbox-provider.ts')};
 import {execute} from ${source('../src/sandbox.ts')};
@@ -22,6 +23,11 @@ export default function(pi) {
  pi.on('session_start', async () => {
   let sandbox;
   try {
+   if (process.env.PIBOX_TEST_NO_HOST_RUNTIME === '1') {
+    for (const executable of ['node', 'bun', 'npm', 'docker']) {
+     assert.equal(spawnSync(executable, ['--version']).error?.code, 'ENOENT', executable + ' must not be on PATH');
+    }
+   }
    await assertPrerequisites();
    const provider = await createSandboxProvider('smolvm', []);
    sandbox = await provider.create(${JSON.stringify(name)}, {
@@ -52,7 +58,10 @@ try {
   const running = promisify(execFile)(process.env.PIBOX_TEST_PI ?? 'pi', [
     '--mode', 'rpc', '--no-extensions', '--no-skills', '--no-prompt-templates',
     '-e', fileURLToPath(new URL('../src/index.ts', import.meta.url)), '-e', extension,
-  ], { timeout: 120_000, maxBuffer: 1024 * 1024 });
+  ], {
+    timeout: 120_000, maxBuffer: 1024 * 1024,
+    env: { ...process.env, ...(process.env.PIBOX_TEST_PATH === undefined ? {} : { PATH: process.env.PIBOX_TEST_PATH }) },
+  });
   running.child.stdin.end();
   const { stdout, stderr } = await running;
   assert.match(stderr, /PASS real Pi:/, `${stdout}\n${stderr}`);

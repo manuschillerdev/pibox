@@ -58,6 +58,8 @@ node tests/smolvm-pi-live.mjs
 
 This opt-in check launches the actual `pi` executable (`PIBOX_TEST_PI` overrides it), loads the production Pibox extension, checks prerequisites, creates a uniquely named credential-free VM, executes commands, publishes/unpublishes a native TCP mapping, verifies the boot ID did not change, and removes the VM. It does not authenticate a model or test application HTTP traffic. A timeout may require manual cleanup of the printed VM name.
 
+To verify the external-dependency contract, set `PIBOX_TEST_PI` to an absolute standalone Pi executable, `PIBOX_TEST_PATH` to an isolated directory containing only the external `smolvm` launcher and its OS utilities (`bash` and `readlink` for the Linux release wrapper), and `PIBOX_TEST_NO_HOST_RUNTIME=1`. The Pi child first asserts that `node`, `bun`, `npm`, and `docker` are not on its PATH, then runs the full VM/mapping lifecycle above. The development test driver uses Node; the tested Pi process does not need a separate host runtime. This check does not install or bundle the CLI.
+
 Use the executable users actually run: the standalone Pi binary uses Bun, whose bare-package native resolution differs from Node. The Node test-time TypeScript loader cannot validate this boundary. The pinned SDK wrapper is seeded with the explicitly resolved native binding only on Bun; upstream still configures assets and hardening. Native-load errors retain their underlying cause instead of assuming a missing package.
 
 ## smolVM lifecycle

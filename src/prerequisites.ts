@@ -16,7 +16,6 @@ export interface PrerequisiteCheck {
 interface PrerequisiteProbes {
   platform: string;
   arch: string;
-  nodeVersion: string;
   cli: string;
   cliVersion: (cli: string) => Promise<string>;
   loadNative: () => void;
@@ -26,7 +25,6 @@ interface PrerequisiteProbes {
 const probes: PrerequisiteProbes = {
   platform: process.platform,
   arch: process.arch,
-  nodeVersion: process.versions.node,
   cli: process.env.PIBOX_SMOLVM_CLI ?? "smolvm",
   cliVersion: async (cli) => (await exec(cli, ["--version"], {
     timeout: 5_000, maxBuffer: 16 * 1024,
@@ -39,9 +37,6 @@ const probes: PrerequisiteProbes = {
 export async function checkPrerequisites(overrides: Partial<PrerequisiteProbes> = {}): Promise<PrerequisiteCheck[]> {
   const probe = { ...probes, ...overrides };
   const checks: PrerequisiteCheck[] = [];
-  const nodeMajor = Number(probe.nodeVersion.split(".")[0]);
-  checks.push({ name: "Node.js", ok: nodeMajor >= 24,
-    detail: `Found ${probe.nodeVersion}; Node.js 24+ is required.` });
   const supported = (probe.platform === "linux" && ["x64", "arm64"].includes(probe.arch)) ||
     (probe.platform === "darwin" && probe.arch === "arm64");
   checks.push({ name: "Host", ok: supported,
@@ -63,10 +58,10 @@ export async function checkPrerequisites(overrides: Partial<PrerequisiteProbes> 
   }
   try {
     probe.loadNative();
-    checks.push({ name: "Native SDK", ok: true, detail: "smolmachines local engine loads." });
+    checks.push({ name: "Pibox installation", ok: true, detail: "Pibox-managed SDK/native dependencies load." });
   } catch (error) {
-    checks.push({ name: "Native SDK", ok: false,
-      detail: `The smolmachines engine could not load for ${probe.platform}-${probe.arch}. Cause: ${error instanceof Error ? error.message : String(error)}. Check npm optional dependencies (do not use --omit=optional); for a local checkout, npm install --include=optional, then restart Pi. Linux requires glibc. The CLI alone is not sufficient.` });
+    checks.push({ name: "Pibox installation", ok: false,
+      detail: `Pibox's automatically installed SDK/native dependencies could not load for ${probe.platform}-${probe.arch}. Cause: ${error instanceof Error ? error.message : String(error)}. This is a Pibox installation problem, not another host prerequisite. Reinstall Pibox using pi install with the same package source, then restart Pi. If it persists, report this error to Pibox. No separate Node.js, Bun, or npm installation is required.` });
   }
   if (probe.platform === "linux") {
     try {

@@ -4,7 +4,7 @@ Pibox is a Pi extension that creates complete Pi RPC workers in smolVM sandboxes
 
 ## Requirements
 
-- Node.js 24 or newer and Pi
+- **Pi** — use its supported installation; Pibox does not require a separate Node.js, Bun, or npm installation
 - glibc Linux x64/arm64 with readable/writable `/dev/kvm`, or Apple Silicon macOS with Hypervisor.framework
 - **smolVM CLI 1.34.1 or newer**, installed separately and available on `PATH` (or selected with `PIBOX_SMOLVM_CLI=/absolute/path/to/smolvm`)
 - at least one model credential in the host Pi profile
@@ -16,16 +16,25 @@ Install the [smolVM CLI](https://github.com/smol-machines/smolvm/releases) for y
 
 ```sh
 smolvm --version # must be 1.34.1 or newer
-pi install git:github.com/manuschillerdev/pibox@v0.2.2
+pi install git:github.com/manuschillerdev/pibox@v0.2.3
 ```
 
 Restart Pi, then run `/pibox-doctor`. Pibox warns about missing prerequisites on startup/reload and checks again before worker creation, before cache preparation or credential discovery. The doctor does not create/start a VM or make model requests; passing it does not prove image access, VM boot, networking, or model authentication.
 
-**What installation includes:** `pi install` installs Pibox's npm dependencies, including `smolmachines@1.32.4` and its platform-specific native engine. It does **not** install the smolVM CLI, enable virtualization, change KVM permissions, or configure model credentials. Both the CLI and the native SDK engine are required. The pinned SDK supports the hosts listed above; Windows and Intel macOS are not supported by Pibox's current local engine.
+**Dependency ownership:**
 
-Do not omit npm optional dependencies: the SDK's required platform binary is packaged as optional so npm can select the right OS/architecture. If the doctor reports a missing native engine, reinstall with optional dependencies enabled; for a local checkout, run `npm install --include=optional` in the Pibox directory, then restart Pi. Check npm configuration and `NPM_CONFIG_OMIT` if installation keeps skipping it.
+| You provide | Pibox manages automatically |
+|---|---|
+| Pi, external smolVM CLI, and host virtualization | `smolmachines` SDK/native engine, `portless`, and `smol-toml` via `pi install` |
+| Model credentials and network access | Guest Node.js, Pi, Docker/Compose, mise, and browser tooling via the base image |
 
-For development from a checkout:
+Pibox **does not bundle, download, install, or upgrade the smolVM CLI**. It uses the executable on `PATH` or your explicit `PIBOX_SMOLVM_CLI`. The SDK's transitive native engine is an internal dependency, not a substitute for that CLI. Runtime-specific loading is Pibox's responsibility, regardless of how Pi is installed.
+
+A failed **Pibox installation** check means Pibox's own managed dependencies failed to load; it is not a request to install Node.js, Bun, or npm. Reinstall Pibox using `pi install` with the same package source and restart Pi. If it persists, report the underlying error. The pinned SDK supports the hosts listed above; Windows and Intel macOS are not supported by Pibox's current local engine.
+
+### Development from a checkout
+
+Contributors need a supported Node.js/npm toolchain for development commands. Keep optional dependencies enabled: the SDK uses them to select its platform-native package. These are contributor requirements, not additional requirements for standalone Pi users.
 
 ```sh
 npm install --include=optional
@@ -35,11 +44,10 @@ npm run lint
 
 ## Quick start
 
-Install dependencies and start Pi with the Pibox extension:
+After installing Pibox, start Pi in your project:
 
 ```sh
-npm install
-(cd examples/smolvm && pi -e ../../src/index.ts --pibox)
+pi --pibox
 ```
 
 `--pibox` reads `pibox.toml` from the current directory, creates the configured worker, and routes normal prompts and user bash commands to it. Remove the worker with `/pibox-rm`.
@@ -47,15 +55,15 @@ npm install
 Alternatively, start Pi without creating a worker and use the commands interactively:
 
 ```sh
-pi -e ./src/index.ts
+pi
 ```
 
 ```text
-/pibox --config examples/smolvm/pibox.toml
+/pibox
 /pibox-rm <worker-name-shown-at-startup>
 ```
 
-For repeated local use, `pi install .` loads the package without `-e`, so `pi --pibox` is sufficient. A Docker Compose example with TanStack Start, Quarkus, PostgreSQL, mise, and a bind-mounted smolVM workspace is available in [`examples/smolvm/full-stack/`](examples/smolvm/full-stack/).
+To try a development checkout instead of the globally installed copy, run `pi --no-extensions -e ./src/index.ts` from the checkout. `pi install .` registers a local checkout for repeated use. A Docker Compose example with TanStack Start, Quarkus, PostgreSQL, mise, and a bind-mounted smolVM workspace is available in [`examples/smolvm/full-stack/`](examples/smolvm/full-stack/).
 
 ## Configuration
 
